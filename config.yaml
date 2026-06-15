@@ -1,0 +1,88 @@
+# =============================================================================
+# codebase-memory — Configuration
+# =============================================================================
+# Edit this file to configure the server for your environment before starting.
+# After editing, restart the server (or rebuild the Docker image) for changes
+# to take effect.
+#
+# Environment variable overrides:
+#   SCM_TOKEN     — overrides scm.token (preferred for secrets)
+#   CHROMA_HOST   — hostname of the ChromaDB service (default: localhost)
+#   CHROMA_PORT   — port of the ChromaDB service (default: 8000)
+#   MCP_TRANSPORT — "sse" for HTTP server (default) or "stdio" for local testing
+# =============================================================================
+
+embedding:
+  # Which embedding provider to use.
+  # Options: "ollama" | "openai" | "custom"
+  #   ollama  — runs locally; no API key required (default)
+  #   openai  — uses OpenAI's /v1/embeddings endpoint; requires api_key
+  #   custom  — any OpenAI-compatible endpoint (LM Studio, vLLM, etc.); uses url + optional api_key
+  provider: ollama
+
+  # Base URL for the embedding provider.
+  # ollama default: http://localhost:11434
+  # When running inside Docker on Mac/Windows, use http://host.docker.internal:11434
+  # When running inside Docker on Linux, use http://172.17.0.1:11434
+  url: http://localhost:11434
+
+  # Embedding model name as understood by the provider.
+  # Ollama examples : nomic-embed-text, mxbai-embed-large
+  # OpenAI examples : text-embedding-3-small, text-embedding-ada-002
+  model: mxbai-embed-large
+
+  # API key — required for openai and some custom providers. Leave null for Ollama.
+  api_key: null
+
+  # Vector dimensions produced by the chosen model.
+  # IMPORTANT: must match the model exactly. ChromaDB collections are created with
+  # a fixed vector size, so changing models requires dropping and re-indexing the collection.
+  # mxbai-embed-large : 1024
+  # nomic-embed-text : 768
+  # text-embedding-3-small : 1536
+  # text-embedding-ada-002 : 1536
+  dimensions: 1024
+
+chunking:
+  # Approximate maximum size of each chunk in tokens (1 token ≈ 4 characters).
+  # Larger values give more context per chunk but reduce retrieval precision.
+  max_chunk_size: 512
+
+  # Fractional overlap between adjacent chunks (0.2 = 20%).
+  # Overlap helps retrieval catch content that falls on chunk boundaries.
+  overlap: 0.2
+
+  # Glob patterns for files and directories to skip during indexing.
+  # Patterns are also combined with any .gitignore found in the repository root.
+  ignore_patterns:
+    - "node_modules/**"
+    - "__pycache__/**"
+    - ".git/**"
+    - "dist/**"
+    - "build/**"
+    - ".venv/**"
+    - "venv/**"
+    - "*.lock"
+    - "*.min.js"
+    - "*.min.css"
+    - "*.map"
+
+scm:
+  # Source control provider for fetching repository contents.
+  # Options: "github" | "gitlab" | "bitbucket" | "local"
+  #   github    — github.com or GitHub Enterprise (set url for self-hosted)
+  #   gitlab    — gitlab.com or self-hosted GitLab (set url for self-hosted)
+  #   bitbucket — bitbucket.org
+  #   local     — walks a local directory directly; no cloning needed
+  provider: github
+
+  # Override the SCM host URL for self-hosted instances.
+  # github  example: https://github.mycompany.com
+  # gitlab  example: https://gitlab.mycompany.com
+  # Leave null to use the provider's default public URL.
+  url: null
+
+  # Personal access token for authenticating with the SCM provider.
+  # Prefer setting the SCM_TOKEN environment variable over storing tokens here.
+  # Required for private repositories; optional for public ones on most providers.
+  token: null
