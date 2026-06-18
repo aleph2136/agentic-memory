@@ -5,7 +5,6 @@ Covers:
   - Language detection from file extension
   - Sliding-window chunker: correct line ranges, overlap, chunk count
   - Markdown chunker: splits at headings
-  - Tree-sitter chunker: function/class boundaries (skipped if grammar unavailable)
   - chunk_file dispatcher: returns non-empty list for any text file
   - Correct Chunk dataclass fields
 """
@@ -111,7 +110,7 @@ def test_sliding_window_covers_all_content(small_config):
 
 
 def test_sliding_window_chunks_have_no_symbol(default_config):
-    """Sliding-window chunks should always have symbol=None."""
+    """All chunks should always have symbol=None."""
     content = "\n".join(f"line {i}" for i in range(30))
     chunks = chunk_file(content, Path("file.txt"), default_config)
 
@@ -123,6 +122,15 @@ def test_empty_file_returns_no_chunks(default_config):
     """chunk_file should return an empty list for empty or whitespace-only files."""
     assert chunk_file("", Path("file.py"), default_config) == []
     assert chunk_file("   \n  \n", Path("file.py"), default_config) == []
+
+
+def test_code_file_language_tag(default_config):
+    """All chunks from a .py file should have language='python'."""
+    content = "def hello():\n    print('hi')\n"
+    chunks = chunk_file(content, Path("greet.py"), default_config)
+
+    for chunk in chunks:
+        assert chunk.language == "python"
 
 
 # ---------------------------------------------------------------------------
@@ -149,64 +157,3 @@ def test_markdown_chunk_language_tag(default_config):
     content = "# Title\n\nSome content.\n"
     chunks = chunk_file(content, Path("doc.md"), default_config)
     assert all(c.language == "markdown" for c in chunks)
-
-
-# ---------------------------------------------------------------------------
-# Tree-sitter chunker (skipped if grammar packages not installed)
-# ---------------------------------------------------------------------------
-
-
-def _treesitter_available() -> bool:
-    """Return True if at least the Python grammar is installed."""
-    try:
-        from tree_sitter import Language  # noqa
-        import tree_sitter_python  # noqa
-        return True
-    except ImportError:
-        return False
-
-
-pytestmark_ts = pytest.mark.skipif(
-    not _treesitter_available(),
-    reason="tree-sitter grammar packages not installed",
-)
-
-
-@pytestmark_ts
-def test_python_function_boundaries(default_config):
-    """Tree-sitter chunker should split Python files at function boundaries."""
-    content = (
-        "def foo():\n"
-        "    return 1\n\n"
-        "def bar():\n"
-        "    return 2\n"
-    )
-    chunks = chunk_file(content, Path("code.py"), default_config)
-
-    symbols = [c.symbol for c in chunks if c.symbol]
-    assert "foo" in symbols
-    assert "bar" in symbols
-
-
-@pytestmark_ts
-def test_python_class_boundaries(default_config):
-    """Tree-sitter chunker should capture class definitions."""
-    content = (
-        "class MyClass:\n"
-        "    def method(self):\n"
-        "        pass\n"
-    )
-    chunks = chunk_file(content, Path("models.py"), default_config)
-
-    symbols = [c.symbol for c in chunks if c.symbol]
-    assert "MyClass" in symbols
-
-
-@pytestmark_ts
-def test_treesitter_chunks_have_correct_language(default_config):
-    """All chunks from a .py file should have language='python'."""
-    content = "def hello():\n    print('hi')\n"
-    chunks = chunk_file(content, Path("greet.py"), default_config)
-
-    for chunk in chunks:
-        assert chunk.language == "python"
